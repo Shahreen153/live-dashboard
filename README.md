@@ -88,12 +88,25 @@ Restart the server after editing `.env`.
 
 ---
 
-## 5. Deployment Note (403 / Hyperscaler IP Blocks)
+## 5. Deployment (Vercel & 403 / Hyperscaler IP Blocks)
 
-OpenSky actively blocks or rate-limits traffic from major cloud/hyperscaler IP ranges such as AWS and Vercel serverless functions (which often results in **HTTP 403** errors).
+### Deploying to Vercel
+This repo includes `api/flights.js`, `vercel.json`, and `.vercelignore` (which keeps `.env` and `id.env` out of deployments):
+
+1. Push the project to a GitHub repository (or install the Vercel CLI with `npm i -g vercel`).
+2. Import the repository on [vercel.com](https://vercel.com) (Framework Preset: **Other**, Root Directory: `./`).
+3. In Vercel **Project Settings → Environment Variables**, add:
+   - `OPENSKY_CLIENT_ID`
+   - `OPENSKY_CLIENT_SECRET`
+   - `BBOX` = `29.5,33.5,72,76`
+   - `POLL_INTERVAL_SECONDS` = `30`
+4. Deploy. Static files (`index.html`, `css/`, `js/`) are served by Vercel CDN and `/api/flights` runs via `api/flights.js`.
+
+### Important 403 / Serverless Note
+OpenSky actively blocks or rate-limits traffic from major cloud/hyperscaler IP ranges such as AWS and Vercel serverless functions (which often results in **HTTP 403** errors), and serverless functions do not keep a continuous in-memory 60-snapshot background loop across cold starts.
 
 - **Test locally first** to verify your credentials and bounding box work cleanly.
-- If a deployed version receives **403** errors on Vercel or AWS, deploy the Node/Express backend to **Render**, **Railway**, or **Fly.io** instead (which also support persistent long-running Node processes for the single polling loop), or simply run it locally.
+- If your Vercel deployment receives **403** errors from OpenSky, deploy the persistent Node/Express backend (`node server.js`) to **Render**, **Railway**, or **Fly.io** instead, or run it locally.
 
 ---
 

@@ -1,0 +1,5 @@
+.env
+id.env
+*.env
+node_modules
+server.js
