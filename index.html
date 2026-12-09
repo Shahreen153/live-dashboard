@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Flight Dashboard — OpenSky Radar</title>
+    <meta
+      name="description"
+      content="Read-only live flight tracking dashboard powered by the OpenSky Network REST API."
+    />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet CSS via CDN -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-header glass-card" aria-label="Dashboard status bar">
+        <div class="brand-group">
+          <div class="live-pill" id="live-badge" role="status" aria-live="polite">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="live-badge-text">CONNECTING</span>
+          </div>
+          <div>
+            <h1 class="app-title">Live Flight Dashboard</h1>
+            <p class="app-subtitle" id="bbox-label">
+              OpenSky Network · Monitoring airspace
+            </p>
+          </div>
+        </div>
+
+        <div class="header-metrics">
+          <div class="header-stat">
+            <span class="stat-label">Last OpenSky update</span>
+            <span class="stat-value mono" id="last-update">--:--:--</span>
+          </div>
+          <div class="header-stat">
+            <span class="stat-label">Next refresh</span>
+            <span class="stat-value mono" id="next-countdown">--s</span>
+          </div>
+          <div class="header-stat">
+            <span class="stat-label">Credits remaining today</span>
+            <span class="stat-value mono" id="credits-remaining">--</span>
+          </div>
+        </div>
+      </header>
+
+      <div
+        id="status-banner"
+        class="status-banner hidden"
+        role="alert"
+        aria-live="polite"
+      ></div>
+
+      <main class="dashboard-main">
+        <!-- Insight Banner -->
+        <section
+          class="insight-bar glass-card"
+          aria-label="Airspace summary insight"
+        >
+          <span class="insight-tag">INSIGHT</span>
+          <p id="insight-text" class="insight-text" aria-live="polite">
+            Waiting for first OpenSky radar snapshot…
+          </p>
+        </section>
+
+        <!-- KPI Grid -->
+        <section class="kpi-grid" aria-label="Key flight metrics">
+          <article class="kpi-card glass-card" id="kpi-total-card">
+            <h2 class="kpi-label">Aircraft in Area</h2>
+            <p class="kpi-value mono skeleton" id="kpi-total">—</p>
+            <p class="kpi-meta" id="kpi-total-meta">Active transponders</p>
+          </article>
+
+          <article class="kpi-card glass-card">
+            <h2 class="kpi-label">Average Altitude</h2>
+            <p class="kpi-value mono skeleton" id="kpi-avg-alt">—</p>
+            <p class="kpi-meta">Airborne mean (m)</p>
+          </article>
+
+          <article class="kpi-card glass-card">
+            <h2 class="kpi-label">Average Speed</h2>
+            <p class="kpi-value mono skeleton" id="kpi-avg-speed">—</p>
+            <p class="kpi-meta">Ground speed (km/h)</p>
+          </article>
+
+          <article class="kpi-card glass-card">
+            <h2 class="kpi-label">Fastest Aircraft</h2>
+            <p class="kpi-value mono skeleton" id="kpi-fastest">—</p>
+            <p class="kpi-meta" id="kpi-fastest-meta">—</p>
+          </article>
+
+          <article class="kpi-card glass-card">
+            <h2 class="kpi-label">Highest Aircraft</h2>
+            <p class="kpi-value mono skeleton" id="kpi-highest">—</p>
+            <p class="kpi-meta" id="kpi-highest-meta">—</p>
+          </article>
+
+          <article class="kpi-card glass-card">
+            <h2 class="kpi-label">Airborne vs Ground</h2>
+            <p class="kpi-value mono skeleton" id="kpi-air-ground">—</p>
+            <p class="kpi-meta" id="kpi-air-ground-meta">Airborne / On ground</p>
+          </article>
+        </section>
+
+        <!-- Map + Charts Workspace -->
+        <section class="visual-grid" aria-label="Live radar map and telemetry charts">
+          <div class="map-panel glass-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Live Airspace Map</h2>
+                <p class="panel-subtitle">
+                  Dead-reckoned every 1s · Synced with OpenSky
+                </p>
+              </div>
+              <span class="chip" id="map-count-chip">0 tracked</span>
+            </div>
+            <div class="map-wrapper">
+              <div
+                id="flight-map"
+                class="flight-map"
+                role="region"
+                aria-label="Live aircraft position map"
+              ></div>
+              <div id="map-empty-state" class="empty-overlay hidden">
+                <p class="empty-title">No aircraft currently in this airspace</p>
+                <p class="empty-desc">
+                  The radar will update automatically on the next OpenSky poll.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="charts-stack">
+            <article class="chart-card glass-card">
+              <div class="panel-header">
+                <h2 class="panel-title">Aircraft Over Time</h2>
+                <span class="chip">Last 60 snapshots</span>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas
+                  id="history-chart"
+                  role="img"
+                  aria-label="Line chart of aircraft count over the last 60 snapshots"
+                ></canvas>
+              </div>
+            </article>
+
+            <div class="charts-subgrid">
+              <article class="chart-card glass-card">
+                <div class="panel-header">
+                  <h2 class="panel-title">Top Origin Countries</h2>
+                  <span class="chip">Top 8</span>
+                </div>
+                <div class="chart-canvas-wrap compact">
+                  <canvas
+                    id="countries-chart"
+                    role="img"
+                    aria-label="Bar chart of top 8 origin countries by aircraft count"
+                  ></canvas>
+                </div>
+              </article>
+
+              <article class="chart-card glass-card">
+                <div class="panel-header">
+                  <h2 class="panel-title">Altitude Bands</h2>
+                  <span class="chip">Meters</span>
+                </div>
+                <div class="chart-canvas-wrap compact">
+                  <canvas
+                    id="altitude-chart"
+                    role="img"
+                    aria-label="Doughnut chart of aircraft distribution across altitude bands"
+                  ></canvas>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Flights Table -->
+        <section class="table-panel glass-card" aria-label="Tracked aircraft table">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Tracked Flights</h2>
+              <p class="panel-subtitle">Sorted by altitude descending</p>
+            </div>
+            <span class="chip" id="table-count-chip">0 rows</span>
+          </div>
+
+          <div id="table-skeleton" class="table-skeleton">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+          </div>
+
+          <div id="table-empty-state" class="empty-inline hidden">
+            No aircraft detected inside the configured bounding box right now.
+          </div>
+
+          <div class="table-scroll" id="table-container">
+            <table class="flight-table">
+              <thead>
+                <tr>
+                  <th scope="col">Callsign</th>
+                  <th scope="col">Country</th>
+                  <th scope="col" class="num">Altitude</th>
+                  <th scope="col" class="num">Speed</th>
+                  <th scope="col" class="num">Heading</th>
+                  <th scope="col" class="num">Vertical Rate</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="flight-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Leaflet & Chart.js via CDN -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+      crossorigin=""
+    ></script>
+
+    <script>
+      if (window.location.protocol === 'file:') {
+        var banner = document.getElementById('status-banner');
+        var badgeText = document.getElementById('live-badge-text');
+        if (badgeText) badgeText.textContent = 'SERVER REQUIRED';
+        if (banner) {
+          banner.textContent =
+            'Opened as a local file (file://). Run "npm start" and open http://localhost:3000 in your browser so the Express backend and live OpenSky feed can load.';
+          banner.classList.remove('hidden');
+          banner.classList.add('error');
+        }
+      }
+    </script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

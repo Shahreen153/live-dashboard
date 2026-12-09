@@ -1,0 +1,15 @@
+# Environment & secrets
+.env
+id.env
+*.env
+
+# Dependencies & logs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
